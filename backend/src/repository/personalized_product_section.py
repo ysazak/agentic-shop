@@ -1,9 +1,10 @@
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.models import PersonalizedProductSection
 from src.repository.base import BaseRepository
+from src.schemas.enums import StatusEnum
 
 
 class PersonalizedProductRepository(
@@ -103,3 +104,12 @@ class PersonalizedProductRepository(
         if await self.exists(id):
             return await self.update(id, entity)
         return await self.add(entity)
+
+    async def fail_interrupted(self) -> None:
+        """Release sections whose workflow was stopped by a restart, so they can run again."""
+        await self.db.execute(
+            update(PersonalizedProductSection)
+            .filter(PersonalizedProductSection.status == StatusEnum.running)
+            .values(status=StatusEnum.failed),
+        )
+        await self.db.commit()

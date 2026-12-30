@@ -10,6 +10,7 @@ from src.config.config import settings
 from src.database import Session, engine
 from src.logging import logger
 from src.middleware.user_middleware import add_user_id_to_request
+from src.repository import PersonalizedProductRepository
 from src.repository.embeddings import check_embedding_model
 from src.routes import agents, products, reset, reviews, users
 
@@ -43,6 +44,7 @@ def setup_tracing() -> None:
 async def lifespan(app: FastAPI):
     async with Session() as db:
         await check_embedding_model(db)
+        await PersonalizedProductRepository(db).fail_interrupted()
     setup_tracing()
     app.state.ai = create_ai_services()
     logger.info("Using %s and %s", settings.LLM_MODEL, settings.EMBEDDING_MODEL)

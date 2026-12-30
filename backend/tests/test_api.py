@@ -1,4 +1,5 @@
 import json
+from unittest.mock import AsyncMock
 
 import pytest
 from langchain_core.messages import AIMessage
@@ -6,6 +7,8 @@ from sqlalchemy import func, select, text
 
 from src.database import Session
 from src.models import AgentStep, User
+from src.schemas.enums import StatusEnum
+from src.utils.utils import set_personalization_status
 from tests.fakes import CARDS, tool_call
 
 PRODUCT = "/products/1"
@@ -169,6 +172,19 @@ async def test_failed_section_is_generated_again(client, llm):
     llm.answers = {}
     response = await client.post(f"{PRODUCT}/personalizations", json={})
     assert response.json()["status"] == "done"
+
+
+async def test_run_interrupted_by_a_restart_is_generated_again(client, llm, monkeypatch):
+    from src import main
+
+    async with Session() as db:
+        await set_personalization_status(db, 1, 1, StatusEnum.running)
+    monkeypatch.setattr(main, "create_ai_services", lambda: main.app.state.ai)
+    monkeypatch.setattr(main, "engine", AsyncMock())  # keep the connections of the tests
+    async with main.lifespan(main.app):
+        response = await client.post(f"{PRODUCT}/personalizations", json={})
+    assert response.json()["status"] == "done"
+    assert llm.called("planning") == 1
 
 
 async def test_reset(client, ai):
