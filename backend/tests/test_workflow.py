@@ -74,6 +74,14 @@ async def test_presentation_sees_all_agent_results(ai, llm):
         assert text in prompt
 
 
+async def test_agents_get_all_saved_preferences(ai, llm):
+    memories = await ai.memory.get_all(filters={"user_id": str(USER_ID)})
+    await run(ai)
+    prompt = llm.prompt_of("planning")
+    assert len(memories["results"]) >= 5
+    assert all(memory["memory"] in prompt for memory in memories["results"])
+
+
 async def test_slow_agent_does_not_stop_the_others(ai, llm, monkeypatch):
     monkeypatch.setattr(settings, "AGENT_TIMEOUT", 0.3)
 

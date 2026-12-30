@@ -1,6 +1,5 @@
 import React from 'react';
 import { ContentContainer, SectionTitle } from './agent-tab-detail.style';
-import Settings from './settings/settings';
 import RenderInput from './render-input';
 import RenderReasoning from './render-reasoning';
 import RenderOutput from './render-output';
@@ -34,10 +33,6 @@ const AgentContent = ({ data }: { data: DataType }) => (
     )}
     {/* Reasoning Section */}
     {'reasoning' in data.data && data.data.reasoning && <RenderReasoning reasoning={data.data.reasoning} />}
-
-    {/* {Settings Section} */}
-    <SectionTitle>Settings</SectionTitle>
-    <Settings />
   </ContentContainer>
 );
 

@@ -108,6 +108,9 @@ services:
     profiles: [phoenix]
     environment:
       PHOENIX_WORKING_DIR: /data
+      # No login, because the port is open only on this computer. Turn it on before
+      # you make Phoenix reachable from other computers.
+      PHOENIX_ENABLE_AUTH: "false"
     ports:
       - "127.0.0.1:${PHOENIX_PORT:-6006}:6006"
     volumes:

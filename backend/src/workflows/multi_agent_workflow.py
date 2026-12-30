@@ -311,6 +311,7 @@ class PersonalizationWorkflow:
         found = await self.ai.memory.search(
             query=PREFERENCES_QUERY,
             filters={"user_id": str(user_id)},
+            threshold=0,  # the query is general, so keep preferences with a low score too
         )
         return [memory["memory"] for memory in found["results"]]
 
