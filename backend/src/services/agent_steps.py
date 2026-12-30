@@ -1,5 +1,6 @@
 """Records what each agent and tool did. The debug panel reads these rows."""
 
+import asyncio
 import json
 import uuid
 from collections.abc import AsyncGenerator
@@ -57,7 +58,10 @@ async def record_step(
         yield result
     except BaseException as exc:  # includes cancellation by the workflow timeout
         result.status = "failed"
-        result.output = result.output or f"{type(exc).__name__}: {exc}"
+        if isinstance(exc, asyncio.CancelledError):
+            result.output = "Stopped before it finished, because the whole workflow was stopped"
+        else:
+            result.output = result.output or f"{type(exc).__name__}: {exc}"
         raise
     finally:
         await _save(

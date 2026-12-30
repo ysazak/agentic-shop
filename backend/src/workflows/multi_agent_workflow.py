@@ -316,7 +316,13 @@ class PersonalizationWorkflow:
         return [memory["memory"] for memory in found["results"]]
 
     async def _update_user_memory(self, state: WorkflowState) -> None:
-        saved = await self.ai.memory.add(state["user_msg"], user_id=str(state["user_id"]))
+        """Remember the message for later visits. The agents see it anyway, so go on if this fails."""
+        try:
+            async with asyncio.timeout(settings.AGENT_TIMEOUT):
+                saved = await self.ai.memory.add(state["user_msg"], user_id=str(state["user_id"]))
+        except Exception:
+            logger.exception("Could not save the message of user %s to memory", state["user_id"])
+            return
         if saved["results"] and self.message_queue:
             await send_stream_event(
                 {"message": "Memory updated!"},
