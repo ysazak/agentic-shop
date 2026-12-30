@@ -1,26 +1,11 @@
-# Python
 __pycache__
 *.py[cod]
-.venv/
-.pylintrc
-
-# Git
+.venv
+.env
 .git
 .gitignore
-
-# Logs, builds, temp
+.pytest_cache
+.ruff_cache
+Dockerfile
+tests
 *.log
-build/
-dist/
-.vscode/
-.devcontainer/
-.idea/
-
-
-# Environments
-.env
-dev.env
-.venv
-env/
-venv/
-ENV/

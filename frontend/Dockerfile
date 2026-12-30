@@ -1,30 +1,22 @@
-# ---- Step 1: Build the Vite React App ----
-FROM node:22.14.0-slim AS builder
+# ---- Step 1: Build the app ----
+FROM node:22-slim AS builder
 
-# Set working directory
 WORKDIR /app
 
-# Copy package files and install dependencies
-COPY package.json ./
-RUN npm install
+COPY package.json package-lock.json ./
+RUN npm ci
 
-# Copy the rest of the application
 COPY . .
-
-# Build the application from .env.local file
+# Relative URL: nginx sends /api and /data to the backend, so one image works on any host
+ENV VITE_BE_APP_ENDPOINT=/
 RUN npm run build
 
-# ---- Step 2: Serve with Nginx ----
-FROM nginx:alpine
+# ---- Step 2: Serve with nginx ----
+FROM nginx:1.29-alpine
 
-# Copy build files to Nginx's default directory
 COPY --from=builder /app/dist /usr/share/nginx/html
+# The nginx image fills in the variables of this template at start
+COPY nginx.conf /etc/nginx/templates/default.conf.template
+ENV BACKEND_URL=http://backend:8000 NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1
 
-# Copy custom Nginx config (optional)
-COPY nginx.conf /etc/nginx/conf.d/default.conf
-
-# Expose default HTTP port
 EXPOSE 80
-
-# Start Nginx
-CMD ["nginx", "-g", "daemon off;"]

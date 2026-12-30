@@ -1,0 +1,120 @@
+name: agentic-shop
+
+# Ports are open only on this computer: the demo has no login.
+
+x-backend: &backend
+  build:
+    context: ./backend
+    args:
+      EXTRAS: ${BACKEND_EXTRAS:-}
+  image: agentic-shop-backend
+  env_file: .env
+  environment: &backend-env
+    DB_HOST: db
+    DB_PORT: 5432
+    DB_NAME: ${DB_NAME:-shop}
+    DB_USER: ${DB_USER:-shop}
+    DB_PASSWORD: ${DB_PASSWORD:-shop}
+
+services:
+  db:
+    build: ./db
+    image: agentic-shop-db
+    environment:
+      POSTGRES_DB: ${DB_NAME:-shop}
+      POSTGRES_USER: ${DB_USER:-shop}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-shop}
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama:0.13.5
+    profiles: [ollama]
+    volumes:
+      - ollama-data:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+  # Runs once: downloads the models that use the "ollama:" provider
+  ollama-pull:
+    image: ollama/ollama:0.13.5
+    profiles: [ollama]
+    env_file: .env
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        for model in "$$EMBEDDING_MODEL" "$$LLM_MODEL"; do
+          case "$$model" in ollama:*) ollama pull "$${model#ollama:}" ;; esac
+        done
+    depends_on:
+      ollama:
+        condition: service_healthy
+
+  # Runs once: creates the tables and loads the demo data. Skips finished parts.
+  migrate:
+    <<: *backend
+    command: ["sh", "-c", "alembic upgrade head && python -m src.seed"]
+    depends_on:
+      db:
+        condition: service_healthy
+      ollama-pull:
+        condition: service_completed_successfully
+        required: false
+
+  backend:
+    <<: *backend
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"
+      interval: 10s
+      start_period: 60s
+      start_interval: 2s
+      retries: 5
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    image: agentic-shop-frontend
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-8080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Optional: shows every LLM call. The app works without it.
+  phoenix:
+    image: arizephoenix/phoenix:version-23.5.0
+    profiles: [phoenix]
+    environment:
+      PHOENIX_WORKING_DIR: /data
+    ports:
+      - "127.0.0.1:${PHOENIX_PORT:-6006}:6006"
+    volumes:
+      - phoenix-data:/data
+    restart: unless-stopped
+
+volumes:
+  db-data:
+  ollama-data:
+  phoenix-data:

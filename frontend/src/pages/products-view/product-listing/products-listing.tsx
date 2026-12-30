@@ -52,7 +52,6 @@ const ProductsListing = () => {
   });
   const { streamSearch, streamData, isLoading: isStreaming, error: isStreamError } = useStreamingSearch();
   const sourceData = isSomething(streamData) ? streamData : streamDataState;
-  console.log('sourceData', sourceData);
   const productsList = useMemo(() => {
     if (isSomething(sourceData) && sourceData?.[0]?.type === 'product_search') {
       const searchedProducts = sourceData?.[0]?.data?.products;
