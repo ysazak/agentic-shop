@@ -59,7 +59,14 @@ export const PriceContainer = styled.div`
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  margin-bottom: 1.25rem;
+  margin-bottom: 0.25rem;
+`;
+
+export const Colors = styled.div`
+  display: flex;
+  justify-content: center;
+  padding-left: 8px; /* same as the right margin of each dot, keeps the row centered */
+  margin-bottom: 1rem;
 `;
 
 export const Price = styled.span<{ isOriginal?: boolean }>`

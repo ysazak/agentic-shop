@@ -11,6 +11,7 @@ from src.logging import logger
 from src.models.products import Product
 from src.models.reviews import Review
 from src.models.users import User
+from src.models.variants import Variant
 from src.repository.embeddings import search_product_ids
 from src.schemas.products import ProductSearchResponseSchema
 
@@ -82,6 +83,7 @@ async def get_products_by_ids(
                 .options(
                     selectinload(Product.images),
                     selectinload(Product.reviews),
+                    selectinload(Product.variants).selectinload(Variant.attributes),
                 )
                 .filter(Product.id.in_(product_ids))
                 .group_by(Product.id),
@@ -106,6 +108,7 @@ async def get_products_by_ids(
                 {
                     **product.__dict__,
                     "average_rating": product_ratings[str(product.id)],
+                    "colors": product.colors,
                 },
                 from_attributes=True,
             )
@@ -125,11 +128,18 @@ async def product_search(
     query: str,
     user_id: int,
     product_category: str | None = None,
+    colors: list[str] | None = None,
 ) -> list[ProductSearchResponseSchema]:
-    """Find the products most similar to the query. No category means all categories."""
+    """Find the products most similar to the query. No category or color means all of them."""
     vector = await embeddings.aembed_query(query)
     async with Session() as db:
-        product_ids = await search_product_ids(db, vector, product_category, settings.TOP_K)
+        product_ids = await search_product_ids(
+            db,
+            vector,
+            product_category,
+            settings.TOP_K,
+            colors,
+        )
     logger.info("Vector search found %s products for query: %s", len(product_ids), query)
     if not product_ids:
         return []

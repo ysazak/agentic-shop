@@ -7,5 +7,6 @@ export interface ProductCardProps {
   price: number;
   averageRating?: number;
   images: ProductImage[];
+  colors?: string[];
   onClick?: () => void;
 }

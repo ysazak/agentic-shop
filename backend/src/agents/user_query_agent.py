@@ -2,12 +2,13 @@
 
 import asyncio
 from collections.abc import Awaitable, Callable
+from functools import partial
 from typing import Any, Literal
 
 from fastapi import BackgroundTasks
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.tools import StructuredTool
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, ValidationError, field_validator
 from sqlalchemy import select
 
 from src.agents.prompts import USER_QUERY_AGENT_PROMPT
@@ -36,10 +37,27 @@ class AboutProductArgs(BaseModel):
 
 class SearchArgs(BaseModel):
     product_category: Category | None = Field(
-        description="The kind of product the user wants: headphones (also earphones and earbuds), "
+        description="The kind of product the user wants: headphones (also headsets, "
+        "earphones and earbuds), "
         "tablets, or smartwatch (also fitness watches). Use null only when the user wants "
         "something else, for example a laptop.",
     )
+    colors: list[str] = Field(
+        default=[],
+        description="Colors the user asks for, as basic English color names, for example "
+        '["red"]. Correct clear typing mistakes: "read headset" means red. '
+        "Empty when the user names no color.",
+    )
+
+    @field_validator("colors", mode="before")
+    @classmethod
+    def _normalize_colors(cls, value: Any) -> Any:
+        if value is None:
+            return []
+        if isinstance(value, list):
+            names = [str(color).strip().lower() for color in value]
+            return ["gray" if name == "grey" else name for name in names if name]
+        return value
 
 
 class SentimentSearchArgs(SearchArgs):
@@ -73,7 +91,7 @@ TOOLS = {
         SearchArgs,
         (
             "Search for products by their description and specifications.\n"
-            'Examples: "Wireless headphones", "Tablets with 8GB RAM", "Tablet with fast charging", '
+            'Examples: "Wireless headphones", "Red headset", "Tablets with 8GB RAM", "Tablet with fast charging", '
             '"Earphones with bluetooth", "Fitness Smartwatches"'
         ),
     ),
@@ -191,23 +209,25 @@ class UserQueryAgent:
     async def search_products(
         self,
         product_category: str | None,
+        colors: list[str] | None = None,
         all_categories: bool = False,
     ) -> dict:
-        products = []
-        if product_category or all_categories:
-            products = await self._search(product_category)
-        return await self._send_products(products)
+        if not product_category and not all_categories:
+            return await self._send_products([])
+        products, message = await self._search(product_category, colors)
+        return await self._send_products(products, message)
 
     async def query_reviews_with_sentiment(
         self,
         product_category: str | None,
         product_feature: str,
         sentiment: str,
+        colors: list[str] | None = None,
     ) -> dict:
         if not product_category:
             return await self._send_products([])
 
-        found = await self._search(product_category)
+        found, message = await self._search(product_category, colors)
         feature = await self._match_feature(product_feature)
         if feature:
             async with Session() as db:
@@ -220,20 +240,32 @@ class UserQueryAgent:
             by_id = {product.id: product for product in found}
             matches = [by_id[product_id] for product_id, _ in counts]
             if matches:
-                return await self._send_products(matches)
+                return await self._send_products(matches, message)
         return await self._send_products(
             found,
-            "No sentiment-based matches found. Showing similar products instead.",
+            message or "No sentiment-based matches found. Showing similar products instead.",
         )
 
     # --- Helpers ---
 
-    async def _search(self, category: str | None) -> list[ProductSearchResponseSchema]:
-        return await product_search(
+    async def _search(
+        self,
+        category: str | None,
+        colors: list[str] | None,
+    ) -> tuple[list[ProductSearchResponseSchema], str]:
+        """Find products, and a message when no product has the wanted color."""
+        search = partial(
+            product_search,
             self.ai.embeddings,
             self.user_query,
             self.user_id,
             category,
+        )
+        products = await search(colors)
+        if products or not colors:
+            return products, ""
+        return await search(), (
+            f"No products found in {' or '.join(colors)}. Showing similar products instead."
         )
 
     async def _match_feature(self, product_feature: str) -> str | None:

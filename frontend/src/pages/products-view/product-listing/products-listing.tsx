@@ -171,6 +171,7 @@ const ProductsListing = () => {
                   category={product.category}
                   images={product.images}
                   price={product.price}
+                  colors={product.colors}
                   averageRating={product.average_rating}
                 />
               ))}
