@@ -28,7 +28,7 @@ docker compose up --build
 | http://localhost:8000/docs | API docs |
 | http://localhost:6006 | Phoenix: every LLM call (optional) |
 
-First start takes longer: it downloads the embedding model and creates 1,397 embeddings on your CPU. Later starts skip this.
+First start takes longer: it downloads the embedding model and creates 1,397 embeddings on your CPU (about 3 minutes on 4 cores). Later starts skip this.
 
 Delete all data and start again:
 
@@ -81,11 +81,13 @@ The LLM must support tool calls.
 | Anthropic, cheaper | `LLM_MODEL=anthropic:claude-sonnet-5-6` or `anthropic:claude-haiku-5-5` |
 | OpenAI | `LLM_MODEL=openai:gpt-4o`, `LLM_KWARGS={}`, `OPENAI_API_KEY=...` |
 | Azure OpenAI | `LLM_MODEL=azure_openai:gpt-4o`, `LLM_KWARGS={"azure_deployment": "...", "api_version": "..."}`, `AZURE_OPENAI_ENDPOINT=...`, `AZURE_OPENAI_API_KEY=...` |
-| Ollama (no API key) | `LLM_MODEL=ollama:qwen3:8b`, `LLM_KWARGS={"num_ctx": 16384}`. Needs a strong computer. If too slow, raise `AGENT_TIMEOUT` and `MULTIAGENT_WORKFLOW_TIMEOUT`. |
+| Ollama (no API key) | `LLM_MODEL=ollama:qwen3:8b`, `LLM_KWARGS={"num_ctx": 8192, "reasoning": false}`. Slow without a GPU, see below. |
 | Google Gemini | `BACKEND_EXTRAS=google`, `LLM_MODEL=google_genai:<model>`, `LLM_KWARGS={}`, `GOOGLE_API_KEY=...` |
 | AWS Bedrock | `BACKEND_EXTRAS=aws`, `LLM_MODEL=bedrock_converse:<model id>`, `LLM_KWARGS={}`, `AWS_REGION=...` and AWS keys |
 
 After changing `BACKEND_EXTRAS`, add `--build`.
+
+Slow local model: set `AGENT_TIMEOUT=600`, `MULTIAGENT_WORKFLOW_TIMEOUT=1500` and `MAX_PRODUCTS_FOR_PERSONALIZATION=0`. Smaller models (3B) often choose the wrong category or tool.
 
 OpenAI embeddings: `EMBEDDING_MODEL=openai:text-embedding-3-small`, `EMBEDDING_DIMS=1536`. Then you can remove `ollama` from `COMPOSE_PROFILES`.
 

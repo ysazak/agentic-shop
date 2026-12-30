@@ -20,6 +20,10 @@ os.environ.update(
     EMBEDDING_MODEL="fake:embeddings",
     EMBEDDING_DIMS="768",
     PHOENIX_COLLECTOR_ENDPOINT="",
+    # Values from your .env must not change the results
+    PRODUCT_SEARCH_RESPONSE_SIZE="8",
+    MAX_PRODUCTS_FOR_PERSONALIZATION="2",
+    MAX_REVIEW_RETRIES="2",
 )
 
 import httpx

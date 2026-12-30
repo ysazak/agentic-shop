@@ -56,7 +56,11 @@ services:
     command:
       - |
         for model in "$$EMBEDDING_MODEL" "$$LLM_MODEL"; do
-          case "$$model" in ollama:*) ollama pull "$${model#ollama:}" ;; esac
+          case "$$model" in ollama:*)
+            name="$${model#ollama:}"
+            # Skip models that are already there, so later starts work offline
+            ollama show "$$name" >/dev/null 2>&1 || ollama pull "$$name" ;;
+          esac
         done
     depends_on:
       ollama:

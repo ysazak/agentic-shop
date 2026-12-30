@@ -30,6 +30,7 @@ async def test_search_streams_products_and_prepares_sections(client, llm):
     events = await query(client, "headphones with bluetooth")
 
     assert [event["type"] for event in events] == ["product_search"]
+    assert "No product is selected" in llm.prompt_of("router")
     data = events[0]["data"]
     assert data["agent_action"] == "product_search"
     assert len(data["products"]) == 8
@@ -123,6 +124,7 @@ async def test_question_about_a_product(client, llm):
     events = await query(client, "always show bad reviews", product_id=1)
 
     assert events[0]["data"]["message"] == "Your personalized section is being generated"
+    assert "page of one selected product" in llm.prompt_of("router")
     assert {"message": "Memory updated!"} in [event["data"] for event in events]
     assert events[-1]["data"]["personalization"] == CARDS
     nodes = await debug_nodes(client, f"{PRODUCT}/debug")

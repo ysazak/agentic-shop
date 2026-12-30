@@ -36,7 +36,9 @@ class AboutProductArgs(BaseModel):
 
 class SearchArgs(BaseModel):
     product_category: Category | None = Field(
-        description="Category of the product. Use null when no category fits.",
+        description="The kind of product the user wants: headphones (also earphones and earbuds), "
+        "tablets, or smartwatch (also fitness watches). Use null only when the user wants "
+        "something else, for example a laptop.",
     )
 
 
@@ -127,12 +129,20 @@ class UserQueryAgent:
             # The tool call is not forced: some models reject that option.
             async with asyncio.timeout(settings.AGENT_TIMEOUT):
                 reply = await self.ai.llm.bind_tools(tools).ainvoke(
-                    [SystemMessage(USER_QUERY_AGENT_PROMPT), HumanMessage(self.user_query)],
+                    [
+                        SystemMessage(USER_QUERY_AGENT_PROMPT),
+                        HumanMessage(f"{self._page_context()}\nUser query: {self.user_query}"),
+                    ],
                 )
             name, args = self._read_tool_call(reply.tool_calls)
             step.output = name
         logger.info("Router chose %s with %s", name, args)
         return name, args
+
+    def _page_context(self) -> str:
+        if self.product_id is None:
+            return "The user is on the product list. No product is selected."
+        return "The user is on the page of one selected product."
 
     def _read_tool_call(self, tool_calls: list[dict]) -> tuple[str, dict[str, Any]]:
         for call in tool_calls:
