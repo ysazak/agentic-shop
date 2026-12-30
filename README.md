@@ -93,7 +93,7 @@ After changing `BACKEND_EXTRAS`, add `--build`.
 LLM_KWARGS={"effort": "low", "max_tokens": 16000, "default_headers": {"anthropic-workspace-id": "wrkspc_..."}}
 ```
 
-Slow local model: set `AGENT_TIMEOUT=600`, `MULTIAGENT_WORKFLOW_TIMEOUT=1500` and `MAX_PRODUCTS_FOR_PERSONALIZATION=0`. Smaller models (3B) often choose the wrong category or tool.
+Slow local model: set `AGENT_TIMEOUT=600`, `MULTIAGENT_WORKFLOW_TIMEOUT=2400` and `MAX_PRODUCTS_FOR_PERSONALIZATION=0`. Smaller models (3B) often choose the wrong category or tool.
 
 OpenAI embeddings: `EMBEDDING_MODEL=openai:text-embedding-3-small`, `EMBEDDING_DIMS=1536`. Then you can remove `ollama` from `COMPOSE_PROFILES`.
 
