@@ -1,8 +1,8 @@
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.config.config import settings
-from src.models import ProductEmbedding, ReviewEmbedding
+from src.models import ProductEmbedding, ReviewEmbedding, Variant, VariantAttribute
 
 
 async def search_product_ids(
@@ -10,10 +10,23 @@ async def search_product_ids(
     vector: list[float],
     category: str | None,
     limit: int,
+    colors: list[str] | None = None,
 ) -> list[int]:
+    """Products closest to the vector. `colors` (lower case) keeps those in stock in any of them."""
     query = select(ProductEmbedding.product_id)
     if category:
         query = query.filter(ProductEmbedding.category == category)
+    if colors:
+        in_stock = (
+            select(Variant.product_id)
+            .join(Variant.attributes)
+            .filter(
+                Variant.in_stock > 0,
+                VariantAttribute.attribute_name == "color",
+                func.lower(VariantAttribute.attribute_value).in_(colors),
+            )
+        )
+        query = query.filter(ProductEmbedding.product_id.in_(in_stock))
     query = query.order_by(ProductEmbedding.embedding.cosine_distance(vector)).limit(limit)
     return list(await db.scalars(query))
 

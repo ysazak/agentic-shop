@@ -24,6 +24,7 @@ class ProductResponseSchema(BaseModel):
     description: str
     created_at: datetime
     images: list[ProductImageResponseSchema]
+    colors: list[str]
 
 
 class VariantAttributeResponseSchema(BaseModel):
@@ -77,3 +78,4 @@ class ProductSearchResponseSchema(BaseModel):
     price: float
     average_rating: float
     images: list[ProductImageResponseSchema]
+    colors: list[str]

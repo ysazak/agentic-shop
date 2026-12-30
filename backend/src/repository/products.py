@@ -111,7 +111,7 @@ class ProductRepository(BaseRepository[Product, int]):
                 ),  # Calculate average rating
             )
             .options(
-                selectinload(Product.variants),
+                selectinload(Product.variants).selectinload(Variant.attributes),
                 selectinload(Product.images),
                 selectinload(Product.reviews),
             )

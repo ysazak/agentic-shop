@@ -314,7 +314,7 @@ mentions *review sentiments* or *specific features mentioned in reviews*.
 
 3. `search_products`: Use this when the user is expressing a search intent without referencing reviews or sentiment.
    - Example: "Water-resistant headphones", "Tablets with long battery life", "Smartwatches with step tracking",
-   "Smartwatch with AMOLED display"
+   "Smartwatch with AMOLED display", "Red headset"
 
 **Instructions:**
 - Identify the user's intent and call only ONE tool accordingly.

@@ -11,6 +11,7 @@ export type Product = {
   price: number;
   average_rating: number;
   images: ProductImage[];
+  colors?: string[];
 };
 
 export interface ProductListingProps {

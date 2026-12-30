@@ -117,6 +117,10 @@ async def test_workflow_timeout_is_saved_and_shown(ai, llm, monkeypatch):
     last = flow["nodes"][-1]["data"]
     assert last["label"] == "Workflow Complete"
     assert "TimeoutError" in last["output"]
+    stopped = next(
+        n for n in flow["nodes"] if n["data"]["label"] == "Product Personalization Agent"
+    )
+    assert "workflow was stopped" in stopped["data"]["output"]
     assert "Presentation Agent" not in labels(flow)
 
 
@@ -190,6 +194,25 @@ async def test_user_message_updates_memory(ai, llm):
     messages = [(await queue.get())["data"]["message"] for _ in range(queue.qsize())]
     assert messages == ["Memory updated!", "Your personalized section has been updated"]
     assert "I like red headphones" in llm.prompt_of("planning")
+
+
+@pytest.mark.parametrize("problem", ["slow", "error"])
+async def test_memory_problem_does_not_stop_the_answer(ai, llm, monkeypatch, problem):
+    monkeypatch.setattr(settings, "AGENT_TIMEOUT", 0.5)
+
+    async def add(*args, **kwargs):
+        if problem == "error":
+            raise RuntimeError("model is down")
+        await asyncio.sleep(5)
+
+    monkeypatch.setattr(ai.memory, "add", add)
+    queue = asyncio.Queue()
+    section, _ = await run(ai, "show bad reviews", message_queue=queue)
+
+    assert section.status is StatusEnum.done
+    assert "show bad reviews" in llm.prompt_of("planning")
+    messages = [(await queue.get())["data"]["message"] for _ in range(queue.qsize())]
+    assert messages == ["Your personalized section has been updated"]
 
 
 async def test_inventory_tools_use_only_the_given_product(ai):

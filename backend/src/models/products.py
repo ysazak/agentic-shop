@@ -40,6 +40,19 @@ class Product(Base):
     )
     variants = relationship("Variant", back_populates="product")
 
+    @property
+    def colors(self) -> list[str]:
+        """Colors in stock. Needs the variants and their attributes to be loaded."""
+        return sorted(
+            {
+                attribute.attribute_value
+                for variant in self.variants
+                if variant.in_stock > 0
+                for attribute in variant.attributes
+                if attribute.attribute_name == "color"
+            },
+        )
+
     def to_dict(self):
         return jsonable_encoder(self)
 

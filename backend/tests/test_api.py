@@ -5,6 +5,7 @@ import pytest
 from langchain_core.messages import AIMessage
 from sqlalchemy import func, select, text
 
+from src.config.config import settings
 from src.database import Session
 from src.models import AgentStep, User
 from src.schemas.enums import StatusEnum
@@ -97,6 +98,96 @@ async def test_unknown_feature_shows_similar_products(client, llm, answer):
     data = (await query(client, "tablets with good teleport"))[0]["data"]
     assert data["products"]
     assert "Showing similar products" in data["message"]
+
+
+async def products_in_stock(category: str, color: str) -> set[int]:
+    async with Session() as db:
+        rows = await db.scalars(
+            text(
+                "SELECT DISTINCT v.product_id FROM variants v "
+                "JOIN variant_attributes a ON a.variant_id = v.id "
+                "JOIN products p ON p.id = v.product_id "
+                "WHERE v.in_stock > 0 AND p.category = :category "
+                "AND a.attribute_name = 'color' AND a.attribute_value = :color",
+            ),
+            {"category": category, "color": color},
+        )
+        return set(rows)
+
+
+@pytest.mark.parametrize(("asked", "stored"), [("red", "red"), ("GREY", "gray")])
+async def test_search_by_color(client, llm, monkeypatch, asked, stored):
+    monkeypatch.setattr(settings, "PRODUCT_SEARCH_RESPONSE_SIZE", 100)
+    llm.answers["router"] = lambda _: tool_call(
+        "search_products",
+        product_category="headphones",
+        colors=[asked],
+    )
+    data = (await query(client, f"{asked} headset"))[0]["data"]
+    expected = await products_in_stock("headphones", stored)
+    assert 0 < len(expected) < 20  # the filter removes something
+    assert {product["id"] for product in data["products"]} == expected
+    assert all(stored in product["colors"] for product in data["products"])
+    assert data["message"] == ""
+
+
+async def test_color_out_of_stock_is_not_found(client, llm):
+    llm.answers["router"] = lambda _: tool_call(
+        "search_products",
+        product_category="headphones",
+        colors=["red"],
+    )
+    sold_out = min(await products_in_stock("headphones", "red"))
+    async with Session() as db:
+        await db.execute(
+            text(
+                "UPDATE variants SET in_stock = 0 WHERE id IN (SELECT variant_id "
+                "FROM variant_attributes WHERE product_id = :id AND attribute_value = 'red')",
+            ),
+            {"id": sold_out},
+        )
+        await db.commit()
+    try:
+        data = (await query(client, "red headset"))[0]["data"]
+        listed = (await client.get("/products/?page_size=100")).json()["products"]
+    finally:
+        async with Session() as db:
+            await db.execute(
+                text(
+                    "UPDATE variants SET in_stock = 5 WHERE product_id = :id AND in_stock = 0",
+                ),
+                {"id": sold_out},
+            )
+            await db.commit()
+    assert data["products"]
+    assert sold_out not in {product["id"] for product in data["products"]}
+    assert "red" not in next(p for p in listed if p["id"] == sold_out)["colors"]
+
+
+async def test_color_with_review_sentiment(client, llm):
+    llm.answers["router"] = lambda _: tool_call(
+        "query_reviews_with_sentiment",
+        product_category="headphones",
+        product_feature="Noise Cancellation",
+        sentiment="positive",
+        colors=["red"],
+    )
+    data = (await query(client, "red headphones with good noise cancellation"))[0]["data"]
+    assert data["products"]
+    assert data["message"] == ""
+    red = await products_in_stock("headphones", "red")
+    assert {product["id"] for product in data["products"]} <= red
+
+
+async def test_unknown_color_shows_similar_products(client, llm):
+    llm.answers["router"] = lambda _: tool_call(
+        "search_products",
+        product_category="tablets",
+        colors=["purple"],
+    )
+    data = (await query(client, "purple tablet"))[0]["data"]
+    assert len(data["products"]) == 8
+    assert data["message"] == "No products found in purple. Showing similar products instead."
 
 
 async def test_no_category_means_no_products(client, llm):
